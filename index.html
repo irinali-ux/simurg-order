@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Симург — Заказ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* Системные шрифты — без внешних запросов, работает везде включая РФ */
+
+:root {
+  --ink:    #1a1410;
+  --sand:   #f5efe6;
+  --warm:   #ede4d8;
+  --spice:  #8b4513;
+  --amber:  #c8852a;
+  --sage:   #5e7a55;
+  --cream:  #faf7f2;
+  --muted:  #7a6f65;
+  --border: #d9cfc4;
+  --green-bg: #f0f7ed;
+  --green-border: #b8d4b2;
+  --red:    #c0392b;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Desktop: constrain width so form doesn't stretch to full screen */
+#main, #footer > .footer { max-width: 520px; margin-left: auto; margin-right: auto; }
+#footer { background: var(--cream); }
+.footer { border-radius: 0; }
+
+/* ─── HEADER ─────────────────────────────────── */
+.header {
+  background: var(--ink);
+  text-align: center;
+  padding: 32px 24px 28px;
+  position: relative;
+  overflow: hidden;
+}
+.header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 110%, rgba(200,133,42,.22) 0%, transparent 68%);
+  pointer-events: none;
+}
+.header-bird { font-size: 36px; display: block; margin-bottom: 10px; }
+.header h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 38px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: #f0e8d8;
+}
+.header-sub {
+  margin-top: 6px;
+  font-size: 13px;
+  color: rgba(240,232,216,.55);
+  letter-spacing: .04em;
+}
+
+/* ─── SECTION CARD ───────────────────────────── */
+.card {
+  background: white;
+  margin: 16px 16px 0;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.card-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 14px 16px 6px;
+}
+
+/* ─── FIELD ROWS ─────────────────────────────── */
+.field-row {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  min-height: 52px;
+  border-top: 1px solid var(--border);
+}
+.field-row:first-of-type { border-top: none; }
+.field-label {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+  width: 82px;
+  flex-shrink: 0;
+}
+.field-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 16px; /* 16px min prevents iOS zoom on focus */
+  color: var(--ink);
+  background: transparent;
+  padding: 14px 0;
+  min-width: 0;
+}
+.field-input::placeholder { color: #bfb9b3; }
+.field-input.error { color: var(--red); }
+.field-row.has-error { background: #fff8f7; }
+
+/* ─── CUSTOM DATE / TIME ─────────────────────── */
+.date-time-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+.dt-cell {
+  position: relative; /* needed for absolute native input overlay */
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.dt-cell:first-child { border-right: 1px solid var(--border); }
+.dt-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.dt-value {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.dt-value.placeholder { color: #bfb9b3; }
+
+/* Native date/time inputs overlay the custom cells — transparent but fully clickable.
+   iOS Safari requires the input to be visible & user-interactive (no pointer-events:none). */
+.dt-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  z-index: 10;
+  font-size: 16px; /* prevents iOS zoom on focus */
+}
+
+/* ─── DINE TOGGLE ────────────────────────────── */
+.dine-row {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dine-label-text {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+  width: 82px;
+  flex-shrink: 0;
+}
+.dine-toggle {
+  display: flex;
+  flex: 1;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.dine-toggle input[type="radio"] { display: none; }
+.dine-toggle label {
+  flex: 1;
+  text-align: center;
+  padding: 9px 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.dine-toggle label:first-of-type { border-right: 1.5px solid var(--border); }
+.dine-toggle input[type="radio"]:checked + label {
+  background: var(--spice);
+  color: white;
+}
+
+/* ─── MENU ───────────────────────────────────── */
+.menu-wrap { margin: 16px 16px 0; }
+
+.category {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: white;
+}
+.cat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background: white;
+}
+.cat-left { display: flex; align-items: center; gap: 10px; }
+.cat-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--spice);
+}
+.cat-badge {
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--amber);
+  color: white;
+  border-radius: 20px;
+  padding: 2px 8px;
+  display: none;
+}
+.cat-badge.on { display: inline-block; }
+.cat-chevron {
+  font-size: 11px;
+  color: var(--muted);
+  transition: transform .2s;
+}
+.category.closed .cat-chevron { transform: rotate(-90deg); }
+.category.closed .cat-items { display: none; }
+
+/* ─── ITEM ───────────────────────────────────── */
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 16px;
+  border-top: 1px solid rgba(217,207,196,.6);
+  cursor: pointer;
+  transition: background .12s;
+  -webkit-tap-highlight-color: transparent;
+  background: white;
+}
+.item.sel { background: var(--green-bg); }
+.item:active { background: var(--sand); }
+
+.item-check {
+  width: 24px; height: 24px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s, border-color .15s;
+}
+.item.sel .item-check { background: var(--sage); border-color: var(--sage); }
+.item-check svg { opacity: 0; transition: opacity .12s; }
+.item.sel .item-check svg { opacity: 1; }
+
+.item-body { flex: 1; min-width: 0; }
+.item-name { font-size: 14px; font-weight: 500; line-height: 1.4; word-break: break-word; overflow-wrap: break-word; }
+.item-desc { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+.item-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.item-price { font-size: 14px; font-weight: 600; color: var(--spice); white-space: nowrap; }
+
+.qty-control {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+.item.sel .qty-control { display: flex; }
+.qty-btn {
+  width: 28px; height: 28px;
+  border: 1.5px solid var(--sage);
+  border-radius: 50%;
+  background: white;
+  color: var(--sage);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .12s, color .12s;
+}
+.qty-btn:active { background: var(--sage); color: white; }
+.qty-val { font-size: 15px; font-weight: 600; min-width: 18px; text-align: center; }
+
+/* ─── COMMENT ────────────────────────────────── */
+.comment-card {
+  background: white;
+  margin: 10px 16px 0;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  padding: 14px 16px;
+}
+.comment-card label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.comment-card textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 16px; /* 16px min prevents iOS zoom */
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  min-height: 56px;
+}
+.comment-card textarea::placeholder { color: #bfb9b3; }
+
+/* ─── FOOTER ─────────────────────────────────── */
+.spacer { height: 100px; }
+.footer {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: white;
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  box-shadow: 0 -2px 16px rgba(26,20,16,.07);
+  z-index: 200;
+}
+.footer-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.footer-count { font-size: 13px; color: var(--muted); }
+.footer-total { font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 600; color: var(--spice); }
+.btn-submit {
+  width: 100%;
+  padding: 15px;
+  background: var(--spice);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: .01em;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s, transform .1s;
+}
+.btn-submit:active { background: #6b3410; transform: scale(.98); }
+
+/* ─── STATES ─────────────────────────────────── */
+.state { display: none; min-height: 100svh; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 28px; gap: 14px; }
+.state.on { display: flex; }
+.state-icon { font-size: 60px; }
+.state-title { font-family: Georgia, 'Times New Roman', serif; font-size: 30px; font-weight: 600; color: var(--spice); }
+.state-sub { font-size: 15px; color: var(--muted); max-width: 280px; line-height: 1.6; }
+
+.dots { display: flex; gap: 7px; }
+.dots span {
+  width: 9px; height: 9px;
+  background: var(--amber);
+  border-radius: 50%;
+  animation: bop 1.2s infinite;
+}
+.dots span:nth-child(2) { animation-delay: .2s; }
+.dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes bop {
+  0%,80%,100% { transform: translateY(0); opacity: .35; }
+  40%          { transform: translateY(-9px); opacity: 1; }
+}
+
+.receipt { text-align: left; width: 100%; max-width: 300px; }
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.receipt-row:last-child { border: none; }
+.receipt-price { font-weight: 600; color: var(--spice); white-space: nowrap; }
+.receipt-total { font-size: 16px; font-weight: 700; color: var(--spice); margin-top: 4px; }
+
+/* ─── TIME PICKER ───────────────────────────── */
+.time-slot {
+  padding: 12px 20px;
+  font-size: 16px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(217,207,196,.4);
+  transition: background .12s;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.time-slot:last-child { border-bottom: none; }
+.time-slot:active, .time-slot.active { background: var(--green-bg); color: var(--sage); font-weight: 600; }
+.time-slot.disabled { color: var(--border); pointer-events: none; }
+
+/* ─── DISCLAIMER ─────────────────────────────── */
+.disclaimer {
+  margin: 12px 16px 0;
+  background: #fffbf0;
+  border: 1px solid #e8d9a0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: #7a6a30;
+  line-height: 1.5;
+  text-align: center;
+}
+.disclaimer strong { color: #5a4a10; }
+
+/* ─── TOAST ──────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 90px; left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: rgba(26,20,16,.9);
+  color: white;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s, transform .2s;
+  z-index: 400;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+.toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.btn-retry {
+  padding: 12px 28px;
+  background: var(--spice);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 8px;
+}
+</style>
+</head>
+<body>
+
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwrRjWiX1Vxvvc0JnAU0dB4QvhliSUxM-aFYbbBR9cqzbd1EITrcJkrCAdYDYVhmnqlqQ/exec';
+
+// Telegram WebApp инициализация
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand(); // раскрыть на весь экран
+  // Цвета под тему Telegram (светлая/тёмная)
+  document.documentElement.style.setProperty('--tg-bg', tg.backgroundColor || '#faf7f2');
+}
+
+// Автозаполнение имени из профиля Telegram
+window.addEventListener('DOMContentLoaded', function() {
+  if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+    const user = tg.initDataUnsafe.user;
+    const nameField = document.getElementById('user-name');
+    if (nameField && !nameField.value) {
+      const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+      if (fullName) nameField.value = fullName;
+    }
+  }
+});
+</script>
+
+<!-- ═══ MAIN ════════════════════════════════════ -->
+<div id="main">
+
+  <div class="header">
+    <span class="header-bird">🕊️</span>
+    <h1>Симург</h1>
+    <p class="header-sub">Казанская ул., 8–10 · Сделай заказ заранее</p>
+  </div>
+
+  <!-- Дисклеймер -->
+  <div class="disclaimer">
+    📚 <strong>Системия, 8 поток</strong> — неофициальный сбор заказов для участников программы.<br>
+    Не является приложением кафе Симург.
+  </div>
+
+  <!-- Личные данные -->
+  <div class="card">
+    <div class="card-title">Кто заказывает</div>
+    <div class="field-row" id="row-name">
+      <span class="field-label">Имя</span>
+      <input class="field-input" id="user-name" type="text" placeholder="Имя и фамилия" autocomplete="name" autocorrect="off">
+    </div>
+    <div class="field-row" id="row-phone">
+      <span class="field-label">Телефон</span>
+      <input class="field-input" id="user-phone" type="tel" placeholder="+7 999 000-00-00" autocomplete="tel">
+    </div>
+  </div>
+
+  <!-- Когда и как -->
+  <div class="card" style="margin-top:10px">
+    <div class="card-title">Детали визита</div>
+
+    <div class="date-time-row">
+      <!-- Дата: нативный инпут через overlay -->
+      <div class="dt-cell" id="dt-date-cell" onclick="triggerDate()">
+        <div class="dt-label">Дата</div>
+        <div class="dt-value placeholder" id="dt-date-display">Выбрать</div>
+        <input class="dt-native" type="date" id="native-date" onchange="onDateChange(this.value)">
+      </div>
+      <!-- Время: кастомный dropdown — работает на всех устройствах -->
+      <div class="dt-cell" id="dt-time-cell" onclick="toggleTimePicker()">
+        <div class="dt-label">Время</div>
+        <div class="dt-value placeholder" id="dt-time-display">Выбрать</div>
+      </div>
+    </div>
+    <!-- Кастомный список времени -->
+    <div id="time-picker" style="display:none; border-top:1px solid var(--border); max-height:200px; overflow-y:auto;" id="time-picker"></div>
+
+    <!-- Dine mode -->
+    <div class="dine-row">
+      <span class="dine-label-text">Формат</span>
+      <div class="dine-toggle">
+        <input type="radio" name="dine" id="dine-in" value="На месте" checked>
+        <label for="dine-in">🪑 На месте</label>
+        <input type="radio" name="dine" id="dine-out" value="С собой">
+        <label for="dine-out">🥡 С собой</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu -->
+  <div class="menu-wrap" id="menu"></div>
+
+  <!-- Comment -->
+  <div class="comment-card">
+    <label>Комментарий</label>
+    <textarea id="comment" placeholder="Аллергии, пожелания по приготовлению…" rows="2"></textarea>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<!-- ═══ LOADING ══════════════════════════════════ -->
+<div class="state" id="s-loading">
+  <div class="dots"><span></span><span></span><span></span></div>
+  <div class="state-title">Отправляем…</div>
+</div>
+
+<!-- ═══ SUCCESS ══════════════════════════════════ -->
+<div class="state" id="s-success">
+  <div class="state-icon">✅</div>
+  <div class="state-title" id="ok-title">Заказ принят!</div>
+  <div class="state-sub" id="ok-sub"></div>
+  <div class="receipt" id="ok-receipt"></div>
+  <div class="receipt-total" id="ok-total"></div>
+</div>
+
+<!-- ═══ ERROR ════════════════════════════════════ -->
+<div class="state" id="s-error">
+  <div class="state-icon">😞</div>
+  <div class="state-title">Не получилось</div>
+  <div class="state-sub" id="err-msg"></div>
+  <button class="btn-retry" onclick="showMain()">Попробовать снова</button>
+</div>
+
+<!-- ═══ FOOTER ═══════════════════════════════════ -->
+<div id="footer">
+  <div class="footer">
+    <div class="footer-row">
+      <span class="footer-count" id="f-count">Ничего не выбрано</span>
+      <span class="footer-total" id="f-total"></span>
+    </div>
+    <button class="btn-submit" onclick="submitOrder()">Отправить заказ</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── МСК утилиты (UTC+3, без toLocaleString — Safari iOS не любит) ────────────
+function mskNowDate() {
+  // Возвращает Date объект со временем МСК в UTC-полях
+  return new Date(Date.now() + 3 * 60 * 60 * 1000);
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function dateToVal(d) {
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth()+1) + '-' + pad(d.getUTCDate());
+}
+function timeToVal(d) {
+  return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+}
+
+// ── Минимально допустимое время заказа: сейчас МСК + 2 часа, округлить вверх до 15 мин ──
+function getMinOrderTime() {
+  var t = new Date(Date.now() + 3 * 60 * 60 * 1000 + 2 * 60 * 60 * 1000); // МСК + 2ч
+  var m15 = Math.ceil(t.getUTCMinutes() / 15) * 15;
+  t.setUTCMinutes(m15, 0, 0);
+  return t;
+}
+
+// ── Применить min к инпутам и обновить отображение ───────────────────────────
+function applyMinConstraints() {
+  var minTime = getMinOrderTime();
+  var minDateVal = dateToVal(minTime);
+  var minTimeVal = timeToVal(minTime);
+
+  var dateInput = document.getElementById('native-date');
+  var timeInput = document.getElementById('native-time');
+
+  // Минимальная дата — сегодня по МСК
+  dateInput.min = minDateVal;
+
+  // Если текущая выбранная дата == сегодня — ограничиваем время снизу
+  // Если дата в будущем — снимаем ограничение на время
+  updateTimeMin();
+}
+
+function updateTimeMin() { /* now handled by buildTimeSlots() */ }
+
+// ── Prefill: +2 часа от сейчас МСК ───────────────────────────────────────────
+(function() {
+  try {
+    var minTime = getMinOrderTime();
+    var dateVal = dateToVal(minTime);
+    var timeVal = timeToVal(minTime);
+
+    var dateInput = document.getElementById('native-date');
+    dateInput.value = dateVal;
+    applyMinConstraints();
+    onDateChange(dateVal);
+    // Предзаполняем время через selectTime (без открытия дропдауна)
+    selectedTime = timeVal;
+    const dtDisplay = document.getElementById('dt-time-display');
+    if (dtDisplay) { dtDisplay.textContent = timeVal; dtDisplay.classList.remove('placeholder'); }
+  } catch(e) { /* пусть выберет сам */ }
+})();
+
+// ── Десктоп: нативные инпуты невидимы, нужен программный click ───────────────
+// На iOS click() блокируется, там работает overlay (position:absolute).
+// На десктопе overlay тоже работает, но добавляем явный триггер на случай если нет.
+// Дата — нативный пикер через overlay (работает на iOS)
+function triggerDate() {
+  try { document.getElementById('native-date').showPicker(); } catch(e) {
+    document.getElementById('native-date').click();
+  }
+}
+
+const MONTHS = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+
+var selectedTime = '';
+
+function onDateChange(val) {
+  const el = document.getElementById('dt-date-display');
+  if (!val) { el.textContent = 'Выбрать'; el.classList.add('placeholder'); return; }
+  const [y, m, d] = val.split('-');
+  el.textContent = String(parseInt(d)) + ' ' + MONTHS[parseInt(m)-1];
+  el.classList.remove('placeholder');
+  buildTimeSlots();
+  if (selectedTime) {
+    const minTime = getMinOrderTime();
+    const minDateVal = dateToVal(minTime);
+    if (val === minDateVal && selectedTime < timeToVal(minTime)) {
+      selectedTime = '';
+      document.getElementById('dt-time-display').textContent = 'Выбрать';
+      document.getElementById('dt-time-display').classList.add('placeholder');
+    }
+  }
+}
+
+function buildTimeSlots() {
+  const picker = document.getElementById('time-picker');
+  picker.innerHTML = '';
+  const minTime = getMinOrderTime();
+  const minDateVal = dateToVal(minTime);
+  const dateVal = document.getElementById('native-date').value;
+  const isToday = (dateVal === minDateVal);
+  const minTimeVal = timeToVal(minTime);
+
+  for (let h = 10; h <= 21; h++) {
+    for (let m = 0; m < 60; m += 15) {
+      const val = pad(h) + ':' + pad(m);
+      const disabled = isToday && val < minTimeVal;
+      const div = document.createElement('div');
+      div.className = 'time-slot' + (disabled ? ' disabled' : '') + (val === selectedTime ? ' active' : '');
+      div.textContent = val;
+      if (!disabled) {
+        div.onclick = (function(v){ return function(e){ e.stopPropagation(); selectTime(v); }; })(val);
+      }
+      picker.appendChild(div);
+    }
+  }
+}
+
+function selectTime(val) {
+  selectedTime = val;
+  const el = document.getElementById('dt-time-display');
+  el.textContent = val;
+  el.classList.remove('placeholder');
+  document.getElementById('time-picker').style.display = 'none';
+  document.querySelectorAll('.time-slot').forEach(function(s) {
+    s.classList.toggle('active', s.textContent === val);
+  });
+}
+
+function toggleTimePicker() {
+  const picker = document.getElementById('time-picker');
+  if (picker.style.display !== 'none') {
+    picker.style.display = 'none';
+  } else {
+    buildTimeSlots();
+    picker.style.display = 'block';
+    setTimeout(function() {
+      const active = picker.querySelector('.time-slot.active');
+      const first  = picker.querySelector('.time-slot:not(.disabled)');
+      if (active) active.scrollIntoView({ block: 'nearest' });
+      else if (first) first.scrollIntoView({ block: 'nearest' });
+    }, 10);
+  }
+}
+
+document.addEventListener('click', function(e) {
+  const cell = document.getElementById('dt-time-cell');
+  const picker = document.getElementById('time-picker');
+  if (cell && !cell.contains(e.target) && picker && !picker.contains(e.target)) {
+    picker.style.display = 'none';
+  }
+});
+
+function onTimeChange(val) {
+  // legacy — не используется
+}
+
+// ── Menu data ────────────────────────────────────
+const MENU = [
+  { cat:'Завтраки 🍳', items:[
+    { name:'Шакшука', desc:'Яйца в томатном соусе с перцем и фетой, поджаренный хлеб', price:580 },
+    { name:'Скрембл', desc:'С коул слоу, листьями, томатами, творожным сыром и хлебом', price:610 },
+    { name:'Панкейки с летними ягодами', desc:'С сахарной пудрой и шариком мороженого', price:480 },
+    { name:'Домашние сырники', desc:'Со сметаной, кленовым сиропом и ягодами', price:650 },
+    { name:'Брускетта с паштетом из кролика', price:610 },
+    { name:'Брускетта с лососем и маринованным огурцом', price:710 },
+    { name:'Брускетта с лососем, яйцом пашот и голландским соусом', price:710 },
+    { name:'Тартар из лосося и тунца с манговым пюре', price:1300 },
+  ]},
+  { cat:'Горячее 🍲', items:[
+    { name:'Цветная капуста с восточными пряностями', desc:'С соусом из кешью', price:590 },
+    { name:'Брокколи с грибами и моцареллой', desc:'В тажине', price:700 },
+    { name:'Индейка с шампиньонами в сливочном соусе', desc:'С овощами и пряностями', price:640 },
+    { name:'Куриное филе с томлёным рисом', price:590 },
+    { name:'Томлёная говядина с гречкой и стручковой фасолью', price:650 },
+    { name:'Котлеты из трески с цветной капустой и соусом пармезан', price:1150 },
+    { name:'Филе миньон с пюре из корня сельдерея', desc:'С хрустящими вешенками и перечным соусом', price:1300 },
+    { name:'Утиное филе с морковным пюре', desc:'С вишнёвым соусом, кейлом и маслом из петрушки', price:1250 },
+    { name:'Восточные тефтельки в соусе наполи', desc:'С перцем и моцареллой, в тажине', price:1100 },
+    { name:'Палочки цукини в кляре', desc:'С соусом из сливочного масла с мускатным орехом', price:410 },
+  ]},
+  { cat:'Супы 🥣', items:[
+    { name:'Суп из молодого зелёного горошка', desc:'С чипсами из бекона или без', price:550 },
+    { name:'Суп из молодой кукурузы', desc:'С креветкой или жареным тофу', price:620 },
+    { name:'Чечевичный суп с томлёной говядиной', price:390 },
+    { name:'Куриный бульон с пряным омлетом', price:390 },
+    { name:'Сливочный суп с лососем и мини-картофелем', price:600 },
+  ]},
+  { cat:'Салаты 🥗', items:[
+    { name:'Цезарь с хрустящей треской', desc:'С фирменным соусом из анчоусов', price:900 },
+    { name:'Зелёный салат с халуми и пряной грушей', desc:'С кедровыми орешками', price:700 },
+    { name:'Салат с карамельными баклажанами', desc:'С творожным сыром и авторской заправкой', price:510 },
+  ]},
+  { cat:'Десерты 🍮', items:[
+    { name:'Моти в ассортименте', price:260 },
+    { name:'Торт медовый', price:260 },
+    { name:'Сахарное печенье с натуральными начинками', price:350 },
+    { name:'Эклеры в ассортименте', price:285 },
+    { name:'Булочка ШУ', price:260 },
+  ]},
+  { cat:'Кофе ☕', items:[
+    { name:'Эспрессо', price:200 },
+    { name:'Американо', price:200 },
+    { name:'Капучино', price:265 },
+    { name:'Флэт Уайт', price:265 },
+    { name:'Латте', price:310 },
+    { name:'Айс-латте', price:310 },
+    { name:'Суфийский кофе', price:300 },
+    { name:'Раф «Солёная карамель»', price:300 },
+    { name:'Вишнёвый бамбл', price:340 },
+    { name:'Апельсиновый бамбл', price:340 },
+    { name:'Эспрессо-тоник каламанси', price:340 },
+    { name:'Фраппучино «Солёная карамель»', price:290 },
+  ]},
+  { cat:'Чаи и напитки 🍵', items:[
+    { name:'Чай «Клубничный» (молочный улун)', price:350 },
+    { name:'Чай «Матча-фейхоа» (молочный улун)', price:350 },
+    { name:'Чай «Малина-лимон-мята»', price:400 },
+    { name:'Чай «Ройбуш апельсин-клубника»', price:400 },
+    { name:'Чай «Сенча фейхоа-щавель»', price:400 },
+    { name:'Чай «Улун грейпфрут-ананас»', price:400 },
+    { name:'Масала', price:300 },
+    { name:'Матча (горячая)', price:250 },
+    { name:'Айс-матча', price:330 },
+    { name:'Какао', price:270 },
+    { name:'Холодный чай «Фруктовый вальс»', price:300 },
+    { name:'Бабл-ти «Манго-маракуйя»', price:330 },
+    { name:'Каламанси Шейк', price:400 },
+    { name:'Морс клюквенный', price:175 },
+    { name:'Морс сухофрукты (узвар)', price:175 },
+  ]},
+  { cat:'Лимонады 🍹', items:[
+    { name:'Лимонад «Клубничный спритс»', price:330 },
+    { name:'Лимонад «Каламанси-маракуйя»', price:330 },
+    { name:'Лимонад «Фейхоа-матча»', price:330 },
+    { name:'Лимонад «Щавель-фейхоа»', price:330 },
+  ]},
+];
+
+// ── Build menu ───────────────────────────────────
+const sel = {};
+const menuWrap = document.getElementById('menu');
+
+MENU.forEach((cat, ci) => {
+  const sec = document.createElement('div');
+  sec.className = 'category';
+
+  sec.innerHTML = `
+    <div class="cat-header" onclick="this.parentElement.classList.toggle('closed')">
+      <div class="cat-left">
+        <span class="cat-title">${cat.cat}</span>
+        <span class="cat-badge" id="b${ci}"></span>
+      </div>
+      <span class="cat-chevron">▼</span>
+    </div>
+    <div class="cat-items" id="ci${ci}"></div>`;
+
+  const itemsEl = sec.querySelector('.cat-items');
+  cat.items.forEach((item, ii) => {
+    const k = `${ci}-${ii}`;
+    const div = document.createElement('div');
+    div.className = 'item';
+    div.id = `itm-${k}`;
+    div.innerHTML = `
+      <div class="item-check">
+        <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+          <path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="item-body">
+        <div class="item-name">${item.name}</div>
+        ${item.desc ? `<div class="item-desc">${item.desc}</div>` : ''}
+      </div>
+      <div class="item-right">
+        <div class="item-price">${item.price.toLocaleString('ru')} ₽</div>
+        <div class="qty-control">
+          <button class="qty-btn" onclick="chQty(event,'${k}',-1)">−</button>
+          <span class="qty-val" id="qv-${k}">1</span>
+          <button class="qty-btn" onclick="chQty(event,'${k}',+1)">+</button>
+        </div>
+      </div>`;
+    div.addEventListener('click', e => { if (!e.target.closest('.qty-btn')) toggleSel(k); });
+    itemsEl.appendChild(div);
+  });
+
+  menuWrap.appendChild(sec);
+});
+
+function toggleSel(k) {
+  const el = document.getElementById(`itm-${k}`);
+  if (sel[k]) { delete sel[k]; el.classList.remove('sel'); }
+  else { sel[k] = 1; el.classList.add('sel'); document.getElementById(`qv-${k}`).textContent = '1'; }
+  recalc();
+}
+function chQty(e, k, d) {
+  e.stopPropagation();
+  const n = (sel[k]||1) + d;
+  if (n <= 0) { delete sel[k]; document.getElementById(`itm-${k}`).classList.remove('sel'); }
+  else { sel[k] = n; document.getElementById(`qv-${k}`).textContent = n; }
+  recalc();
+}
+
+function recalc() {
+  let total = 0, count = 0;
+  const bycat = {};
+  Object.entries(sel).forEach(([k, qty]) => {
+    const [ci, ii] = k.split('-').map(Number);
+    total += MENU[ci].items[ii].price * qty;
+    count += qty;
+    bycat[ci] = (bycat[ci]||0) + qty;
+  });
+  MENU.forEach((_, ci) => {
+    const b = document.getElementById(`b${ci}`);
+    const n = bycat[ci]||0;
+    b.textContent = n; b.classList.toggle('on', n>0);
+  });
+  document.getElementById('f-count').textContent = count
+    ? `${count} ${pl(count,'позиция','позиции','позиций')}`
+    : 'Ничего не выбрано';
+  document.getElementById('f-total').textContent = count ? total.toLocaleString('ru')+' ₽' : '';
+}
+
+function pl(n,a,b,c) {
+  if(n%10===1&&n%100!==11) return a;
+  if(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)) return b;
+  return c;
+}
+
+// ── Toast ────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  setTimeout(()=>t.classList.remove('on'), 2800);
+}
+
+// ── Screen helpers ───────────────────────────────
+function showMain() {
+  document.getElementById('main').style.display = '';
+  document.getElementById('footer').style.display = '';
+  ['s-loading','s-success','s-error'].forEach(id=>document.getElementById(id).classList.remove('on'));
+}
+function showState(id) {
+  document.getElementById('main').style.display = 'none';
+  document.getElementById('footer').style.display = 'none';
+  document.getElementById(id).classList.add('on');
+}
+
+// ── Submit ───────────────────────────────────────
+async function submitOrder() {
+  const name    = document.getElementById('user-name').value.trim();
+  const phone   = document.getElementById('user-phone').value.trim();
+  const dateVal = document.getElementById('native-date').value;
+  const timeVal = selectedTime; // кастомный picker
+  const dine    = document.querySelector('input[name="dine"]:checked').value;
+  const comment = document.getElementById('comment').value.trim();
+
+  const rowName  = document.getElementById('row-name');
+  const rowPhone = document.getElementById('row-phone');
+
+  if (!name) {
+    rowName.classList.add('has-error');
+    document.getElementById('user-name').classList.add('error');
+    document.getElementById('user-name').focus();
+    toast('Введи имя и фамилию');
+    setTimeout(()=>{ rowName.classList.remove('has-error'); document.getElementById('user-name').classList.remove('error'); }, 2500);
+    return;
+  }
+  if (!phone) {
+    rowPhone.classList.add('has-error');
+    document.getElementById('user-phone').classList.add('error');
+    document.getElementById('user-phone').focus();
+    toast('Введи номер телефона');
+    setTimeout(()=>{ rowPhone.classList.remove('has-error'); document.getElementById('user-phone').classList.remove('error'); }, 2500);
+    return;
+  }
+  if (!dateVal) { toast('Укажи дату'); return; }
+  if (!timeVal) { toast('Укажи время'); return; }
+
+  var minOrder = getMinOrderTime();
+  var minDateVal = dateToVal(minOrder);
+  var minTimeVal = timeToVal(minOrder);
+  if (dateVal + 'T' + timeVal < minDateVal + 'T' + minTimeVal) {
+    toast('Заказ минимум через 2 часа (' + minTimeVal + ' МСК)');
+    return;
+  }
+
+  if (!Object.keys(sel).length) { toast('Выбери хотя бы одно блюдо'); return; }
+
+  const [y,m,d] = dateVal.split('-');
+  const orderFor = d+'.'+m+'.'+y+' в '+timeVal;
+  const orderId = '#' + Math.random().toString(36).slice(2,6).toUpperCase();
+
+  const lines = [];
+  let total = 0;
+  Object.entries(sel).forEach(([k, qty]) => {
+    const [ci, ii] = k.split('-').map(Number);
+    const item = MENU[ci].items[ii];
+    lines.push({ name: item.name, qty, price: item.price, subtotal: item.price*qty });
+    total += item.price*qty;
+  });
+
+  const mskNow = new Date().toLocaleString('ru', { timeZone: 'Europe/Moscow' });
+  const payload = { orderId, name, phone, orderFor, dineMode: dine, comment, lines, total, submittedAt: mskNow };
+
+  // ── Показываем успех СРАЗУ, не ждём сервер ──────────
+  document.getElementById('ok-title').textContent = name.split(' ')[0] + ', заказ принят! 🎉';
+  document.getElementById('ok-sub').textContent = orderId + ' · ' + dine + ' · ' + orderFor;
+
+  const receipt = document.getElementById('ok-receipt');
+  receipt.innerHTML = '';
+  lines.forEach(l => {
+    const row = document.createElement('div');
+    row.className = 'receipt-row';
+    row.innerHTML = '<span>' + (l.qty>1 ? l.qty+'× ' : '') + l.name + '</span><span class="receipt-price">' + l.subtotal.toLocaleString('ru') + ' ₽</span>';
+    receipt.appendChild(row);
+  });
+  if (comment) {
+    const row = document.createElement('div');
+    row.className = 'receipt-row';
+    row.style.fontStyle = 'italic';
+    row.innerHTML = '<span>💬 ' + comment + '</span>';
+    receipt.appendChild(row);
+  }
+  document.getElementById('ok-total').textContent = 'Итого: ' + total.toLocaleString('ru') + ' ₽';
+  showState('s-success');
+
+  // ── Отправляем в таблицу в фоне — fire & forget ──────
+  fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    body: JSON.stringify(payload),
+  }).catch(function(){});
+
+  // В Telegram WebApp — закрыть окно через 3 секунды после успеха
+  if (tg) {
+    setTimeout(function() { tg.close(); }, 3000);
+  }
+}
+</script>
+</body>
+</html>
